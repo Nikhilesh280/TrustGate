@@ -18,7 +18,7 @@ from . import db, models
 from .api import router
 from .mcp.server import build_connector
 
-ORIGIN = os.getenv("APP_BASE_URL", "http://127.0.0.1:8000").rstrip("/")
+ORIGIN = db.app_origin()
 DIST = Path(os.getenv("FRONTEND_DIST", db.ROOT / "frontend" / "dist"))
 MAX_BODY = 128 * 1024
 

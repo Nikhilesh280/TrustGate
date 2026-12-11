@@ -8,7 +8,7 @@
 | 2:15–2:50 | Claude with the connected TrustGate tools | Paste the prompt below. Wait for the saved request ID and follow the direct link. Have the review queue open in another tab to show the new request arriving. |
 | 2:50–3:25 | Vendor Risk Diff | Show the held proposal, new access, spend delta and blocking retention or production findings. Open the existing passport to show which use was previously authorized. |
 | 3:25–4:15 | Human review | Edit the proposal. Keep internal documents, READ permission, approved spend, no AI training and 30 days. Replace production CRM with the internal knowledge-base integration. Save, explain the remaining permitted change, add a decision reason and approve. Show the new passport, the prior version and the audit entry. Close Claude and refresh TrustGate. |
-| 4:15–4:50 | Founder on camera | Describe Starter at ₹1,499 and Growth at ₹3,999 per month as pricing hypotheses. Discuss hosting and support costs, direct model inference cost of zero and consultant-led acquisition. Give the one-year target of 25 and the three-year target of 100 paying workspaces. |
+| 4:15–4:50 | Founder on camera | State the per-customer cost clearly: ₹0 AI inference cost and ~₹150–₹300/workspace/month in shared hosting and PostgreSQL capacity (based on a ₹3,000/month pilot budget). Describe Starter at ₹1,499 and Growth at ₹3,999 per month as pricing hypotheses, plus consultant-led acquisition to reach 100 customers. Give the one-year target of 25 workspaces (₹49,975 MRR) and three-year target of 100 paying workspaces (₹2,24,900 MRR). |
 
 ## Prompt for the live recording
 

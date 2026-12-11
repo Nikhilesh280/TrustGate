@@ -24,3 +24,13 @@ SessionLocal = sessionmaker(bind=engine, expire_on_commit=False)
 
 class Base(DeclarativeBase):
     pass
+
+
+def app_origin() -> str:
+    """Resolve the active application origin, honoring Render's assigned URL when APP_BASE_URL is unset."""
+    raw = (
+        os.getenv("APP_BASE_URL", "").strip()
+        or os.getenv("RENDER_EXTERNAL_URL", "").strip()
+        or "http://127.0.0.1:8000"
+    )
+    return raw.rstrip("/")

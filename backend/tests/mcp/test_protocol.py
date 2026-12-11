@@ -124,3 +124,49 @@ def test_transport_permissions(endpoint):
         with sessions.begin() as session:
             session.scalar(select(Connector)).is_active = False
         assert http.post(url, headers=headers, json={}).status_code == 401
+
+
+def test_render_origin_fallback_and_claude_https_origin(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    engine = create_engine(f"sqlite:///{(tmp_path / 'https_origin.sqlite').as_posix()}")
+    sessions = sessionmaker(bind=engine, expire_on_commit=False)
+    db.Base.metadata.create_all(engine)
+    monkeypatch.setattr(db, "SessionLocal", sessions)
+    credential = secrets.token_urlsafe(40)
+    monkeypatch.setenv("DEMO_REVIEWER_EMAIL", "review@example.invalid")
+    monkeypatch.setenv("DEMO_REVIEWER_PASSWORD", secrets.token_urlsafe(24))
+    monkeypatch.setenv("MCP_CONNECTOR_TOKEN", credential)
+    with sessions.begin() as session:
+        seed(session)
+    monkeypatch.delenv("APP_BASE_URL", raising=False)
+    monkeypatch.setenv("RENDER_EXTERNAL_URL", "https://trustgate-demo.onrender.com")
+    assert db.app_origin() == "https://trustgate-demo.onrender.com"
+
+    app, run_transport = build_connector()
+
+    @asynccontextmanager
+    async def lifespan(_app):
+        async with run_transport():
+            yield
+
+    app.router.lifespan_context = lifespan
+    init_payload = {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+        "protocolVersion": "2025-03-26", "capabilities": {}, "clientInfo": {"name": "claude", "version": "1"},
+    }}
+    with TestClient(app, base_url="https://trustgate-demo.onrender.com") as client:
+        ok = client.post(
+            "/mcp",
+            headers={"x-api-key": credential, "Origin": "https://claude.ai",
+                     "Accept": "application/json, text/event-stream"},
+            json=init_payload,
+        )
+        assert ok.status_code == 200
+        blocked = client.post(
+            "/mcp",
+            headers={"x-api-key": credential, "Origin": "https://untrusted.invalid",
+                     "Accept": "application/json, text/event-stream"},
+            json=init_payload,
+        )
+        assert blocked.status_code == 403
+    engine.dispose()

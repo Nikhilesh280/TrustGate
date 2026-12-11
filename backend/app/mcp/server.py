@@ -90,7 +90,7 @@ def _tool_transaction(ctx: Context, scope: str = "read"):
 
 
 def build_connector():
-    origin = os.environ.get("APP_BASE_URL", "http://127.0.0.1:8000").rstrip("/")
+    origin = db.app_origin()
     url = urlsplit(origin)
     if url.scheme not in {"http", "https"} or not url.hostname or url.username or url.password or url.path or url.query or url.fragment:
         raise ValueError("APP_BASE_URL must be the application origin.")
@@ -151,8 +151,9 @@ def build_connector():
                 return services.vendor_clearance(session, actor, vendor_id)
             return services.get_request(session, actor, request_id)
 
+    allowed_origins = [origin, "https://claude.ai", "https://claude.com"] if url.scheme == "https" else [origin]
     security = TransportSecuritySettings(
-        enable_dns_rebinding_protection=True, allowed_hosts=[url.netloc], allowed_origins=[origin],
+        enable_dns_rebinding_protection=True, allowed_hosts=[url.netloc], allowed_origins=allowed_origins,
     )
     transport = server.streamable_http_app(
         streamable_http_path="/mcp", json_response=True, stateless_http=True,
