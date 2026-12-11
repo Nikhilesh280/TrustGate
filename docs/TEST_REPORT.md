@@ -1,0 +1,29 @@
+# Verification and Test Report
+
+This report records the commands executed against the final TrustGate repository state, observed pass/fail counts, visual verification results, and external dependencies that require operator credentials.
+
+## Executed Checks (Final Verification)
+
+| Suite | Command | Result | Scope & Conditions |
+| --- | --- | --- | --- |
+| Backend unit, workflow, security & MCP protocol | `cd backend; ..\.venv\Scripts\python.exe -m pytest -v` | **23 passed** (8.13s) | Isolated SQLite databases; covers policy catalog `TG-001`–`TG-012`, unknown fields, evidence expiry, passport versioning, optimistic concurrency, RBAC (`REVIEWER` vs `VIEWER`), workspace isolation/IDOR, rate limiting (`429`), payload limit (`413`), secret redaction, and MCP Streamable HTTP (`legacy` & `auto` modes, `x-api-key` & `Bearer` auth) |
+| Frontend install, lint, typecheck & build | `cd frontend; npm ci --no-audit --no-fund; npm run lint; npm run build` | **Passed** (0 errors) | `eslint src`, `tsc --noEmit`, and `vite build` (`dist/index.html`, CSS `31.50 kB`, JS `361.24 kB`) |
+| Browser end-to-end & visual checks | `$env:CHROMIUM_PATH = "C:\Program Files\Google\Chrome\Application\chrome.exe"; .venv\Scripts\python.exe scripts/browser_checks.py` | **2 passed** (17.2s) | Isolated seeded SQLite database + live Uvicorn server (`127.0.0.1`); verifies login, MCP submission appearing via polling, Risk Diff & filter tabs, scope editing & reevaluation, approval & Passport v2 creation + v1 preservation, Evidence Guard filter, MCP Connect zero-AI notice, Audit history, logout, mobile `390x844` zero overflow, light-only `colorScheme` under `prefers-color-scheme: dark`, `prefers-reduced-motion: reduce`, and `OscillatorNode` click sound synthesis + persistent mute |
+| Visual screenshot inspection | Inspected `sign-in.png`, `docs/workspace.png`, `risk-diff.png`, and `mobile-overview.png` | **Passed** | Confirmed crisp visibility, light-only workspace & navigation, aligned cards, readable Instrument Serif headings, and zero overlapping or truncated controls |
+| Secret & AI-provider key scan | PowerShell `Select-String` across tracked source/doc/config files (excluding `.env`, binaries, lockfiles) | **0 matches** | Confirmed zero hardcoded credentials and zero OpenAI/Anthropic/Gemini API keys |
+
+## Unverified / External Dependencies
+
+| Item | Status | Reason / Required Action |
+| --- | --- | --- |
+| Docker Compose & local PostgreSQL verification (`scripts/verify_postgres.py`) | **Pending Docker pipe access** | `docker info` inside the sandboxed runner could not access `npipe:////./pipe/docker_engine`; run `docker compose up --build -d --wait` and `Get-Content -Raw scripts/verify_postgres.py \| docker compose exec -T web python -` in a standard host shell with Docker Desktop running |
+| Public HTTPS deployment (Render + Supabase PostgreSQL) | **Blocked (external accounts)** | Deployment config (`Dockerfile`, `render.yaml`, `scripts/verify_deployment.py`) is complete; requires Supabase PostgreSQL `DATABASE_URL` and Render service provisioning |
+| Live Claude custom connector test | **Blocked (external account & HTTPS host)** | Requires public HTTPS `/mcp` URL and an active Claude Pro/Max/Team/Enterprise account; SDK protocol integration tests pass locally, which does not substitute for live Claude cloud testing |
+| Founder demonstration video (< 5 minutes) | **Pending recording** | Script prepared in [DEMO_SCRIPT.md](DEMO_SCRIPT.md) |
+
+## Known Limitations
+
+- **Single workspace policy set & INR currency**: Policy thresholds (30-day retention, allowed internal integrations, INR minor units) are global across the workspace.
+- **Metadata-only Evidence Guard Lite**: Tracks references, issue/expiry dates, and human acceptance; uploaded file storage and SHA-256 verification remain P2 extensions.
+- **Process-local login rate limiting**: `12 attempts/min/IP` state lives in Python process memory; multi-instance horizontal scaling would require a shared store.
+- **Render Free tier cold starts**: Free Render services sleep after inactivity; warm `/readyz` before evaluator sessions.

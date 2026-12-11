@@ -1,0 +1,29 @@
+services:
+  db:
+    image: postgres:16-bookworm
+    environment:
+      POSTGRES_DB: trustgate
+      POSTGRES_USER: trustgate
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run scripts/configure.py first}
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - trustgate_pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U trustgate -d trustgate"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+  web:
+    build: .
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://trustgate:${POSTGRES_PASSWORD}@db:5432/trustgate
+      PORT: 8000
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+volumes:
+  trustgate_pg:

@@ -1,0 +1,26 @@
+services:
+  - type: web
+    name: trustgate
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /readyz
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: APP_BASE_URL
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: SESSION_COOKIE_SECURE
+        value: "true"
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: DEMO_WORKSPACE
+        value: Meridian Demo
+      - key: DEMO_REVIEWER_EMAIL
+        sync: false
+      - key: DEMO_REVIEWER_PASSWORD
+        sync: false
+      - key: MCP_CONNECTOR_TOKEN
+        sync: false
