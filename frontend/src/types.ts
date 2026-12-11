@@ -1,4 +1,5 @@
 export type User = { id: string; email: string; role: string; workspace: string }
+export type WorkspaceUser = { id: string; email: string; role: string; is_active: boolean }
 export type Scope = {
   data_categories: string[] | null
   permission: string | null

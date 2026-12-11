@@ -14,6 +14,7 @@ import {
   FileBadge,
   FileText,
   FolderCheck,
+  KeyRound,
   Landmark,
   ListFilter,
   Pencil,
@@ -22,9 +23,11 @@ import {
   ShieldAlert,
   ShieldCheck,
   SquareTerminal,
+  UserPlus,
+  Users,
   Wallet,
 } from 'lucide-react'
-import { useData } from './api'
+import { api, refresh, useData } from './api'
 import { playFeedback } from './feedback'
 import {
   Avatar,
@@ -43,9 +46,27 @@ import {
   scopeNames,
   SourceBadge,
   Timeline,
+  useAction,
 } from './ui'
-import { ChangeForm, EvidenceForm, EvidenceReview, VendorForm, type PageProps } from './forms'
-import type { Audit, Change, DashboardData, Evidence, Passport, Vendor } from './types'
+import {
+  AddUserForm,
+  ChangeForm,
+  ChangePasswordForm,
+  EvidenceForm,
+  EvidenceReview,
+  VendorForm,
+  type PageProps,
+} from './forms'
+import type {
+  Audit,
+  Change,
+  DashboardData,
+  Evidence,
+  Passport,
+  User,
+  Vendor,
+  WorkspaceUser,
+} from './types'
 
 function SearchBox({
   value,
@@ -847,7 +868,7 @@ export function AuditPage({ notify }: { notify: PageProps['notify'] }) {
               onChange={(e) => setEntityFilter(e.target.value)}
             >
               <option value="">All entities</option>
-              {['request', 'vendor', 'evidence'].map((t) => (
+              {['request', 'vendor', 'evidence', 'user'].map((t) => (
                 <option key={t} value={t}>
                   {pretty(t)}
                 </option>
@@ -961,6 +982,156 @@ export function ConnectPage({ notify }: { notify: PageProps['notify'] }) {
         </span>
       </div>
       {error && <ErrorBox message={error} />}
+    </>
+  )
+}
+
+export function TeamPage({ user, reviewer, notify }: PageProps & { user: User }) {
+  const users = useData<WorkspaceUser[]>('/users', reviewer),
+    action = useAction(),
+    [passwordOpen, setPasswordOpen] = useState(false),
+    [addOpen, setAddOpen] = useState(false)
+
+  function updateMember(member: WorkspaceUser, patch: { role?: string; is_active?: boolean }) {
+    void action.run(async () => {
+      await api('/users/' + member.id, 'PATCH', patch)
+      refresh()
+      playFeedback('confirm')
+      notify('Member access updated')
+    })
+  }
+
+  return (
+    <>
+      <PageTitle
+        section="Workspace security"
+        title="Team & access"
+        description="Manage your password and authorized members inside this workspace."
+        action={
+          <div className="actions">
+            <button className="secondary" onClick={() => setPasswordOpen(true)}>
+              <KeyRound size={15} />
+              Change password
+            </button>
+            {reviewer && (
+              <button className="primary" onClick={() => setAddOpen(true)}>
+                <UserPlus size={16} />
+                Add user
+              </button>
+            )}
+          </div>
+        }
+      />
+      <div className="facts">
+        <div>
+          <small>Signed-in account</small>
+          <strong>{user.email}</strong>
+        </div>
+        <div>
+          <small>Role</small>
+          <Badge value={user.role} />
+        </div>
+        <div>
+          <small>Workspace</small>
+          <strong>{user.workspace}</strong>
+        </div>
+      </div>
+      {action.error && <ErrorBox message={action.error} />}
+      {reviewer ? (
+        <Panel title="Workspace members" icon={<Users size={18} />}>
+          {users.error ? (
+            <ErrorBox message={users.error.message} retry={() => void users.refetch()} />
+          ) : !users.data ? (
+            <Loading />
+          ) : !users.data.length ? (
+            <Empty>No members found.</Empty>
+          ) : (
+            <div className="table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Member</th>
+                    <th>Role</th>
+                    <th>Status</th>
+                    <th>Access</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {users.data.map((m) => {
+                    const self = m.id === user.id
+                    return (
+                      <tr key={m.id}>
+                        <td>
+                          <span className="identity">
+                            <Avatar name={m.email} />
+                            <span>
+                              <strong>{m.email}</strong>
+                              <small>{self ? 'Current session' : 'Workspace member'}</small>
+                            </span>
+                          </span>
+                        </td>
+                        <td>
+                          {self ? (
+                            <Badge value={m.role} />
+                          ) : (
+                            <select
+                              className="inline-select"
+                              aria-label={'Role for ' + m.email}
+                              value={m.role}
+                              disabled={action.busy}
+                              onChange={(e) => updateMember(m, { role: e.target.value })}
+                            >
+                              <option value="REVIEWER">Reviewer</option>
+                              <option value="VIEWER">Viewer</option>
+                            </select>
+                          )}
+                        </td>
+                        <td>
+                          <Badge value={m.is_active ? 'ACTIVE' : 'INACTIVE'} />
+                        </td>
+                        <td>
+                          {self ? (
+                            <small>Protected</small>
+                          ) : (
+                            <button
+                              className="small-button"
+                              disabled={action.busy}
+                              onClick={() => updateMember(m, { is_active: !m.is_active })}
+                            >
+                              {m.is_active ? 'Deactivate' : 'Reactivate'}
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Panel>
+      ) : (
+        <Panel title="Access policy" icon={<ShieldCheck size={18} />}>
+          <div className="section-pad">
+            <p>
+              Viewer accounts have read-only access to workspace records. Ask an authorized Reviewer
+              to add or modify team member access.
+            </p>
+          </div>
+        </Panel>
+      )}
+      <div className="notice">
+        <Landmark size={18} />
+        <span>
+          Public self-registration on the sign-in screen is disabled by design to protect vendor
+          authorization boundaries. Reviewers provision workspace accounts here; MCP connectors
+          cannot manage users or passwords.
+        </span>
+      </div>
+      {passwordOpen && (
+        <ChangePasswordForm notify={notify} onClose={() => setPasswordOpen(false)} />
+      )}
+      {addOpen && <AddUserForm notify={notify} onClose={() => setAddOpen(false)} />}
     </>
   )
 }

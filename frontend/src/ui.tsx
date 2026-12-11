@@ -125,8 +125,10 @@ export function Brand() {
 
 export function Badge({ value }: { value: string }) {
   const key = (value || '').toUpperCase()
-  const good = /CLEARED|APPROVED|ACCEPTED|ELIGIBLE|PERMITTED|RESOLVED/.test(key)
-  const bad = /HOLD|BLOCK|EXPIRED|REJECTED|MISSING|CRITICAL|PROHIBITED/.test(key)
+  const good =
+    /CLEARED|APPROVED|ACCEPTED|ELIGIBLE|PERMITTED|RESOLVED|ACTIVE/.test(key) &&
+    !/INACTIVE/.test(key)
+  const bad = /HOLD|BLOCK|EXPIRED|REJECTED|MISSING|CRITICAL|PROHIBITED|INACTIVE/.test(key)
   const amber = /REVIEW|PENDING|WARNING/.test(key)
   const info = /INFO|MODIFIED/.test(key)
   const Icon = good ? CheckCircle2 : bad ? ShieldAlert : amber ? Clock3 : info ? Info : Circle

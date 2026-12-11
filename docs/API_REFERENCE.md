@@ -10,6 +10,8 @@ Paths below are relative to `/api/v1`. A signed-in viewer can use read operation
 | --- | --- |
 | `POST /auth/login` | Send `email` and `password`. Returns `id`, `email`, `role` and `workspace`. |
 | `GET /auth/me`, `POST /auth/logout` | Read the session identity or revoke its current session. |
+| `POST /auth/change-password` | Verify `current_password` and update to a 12+ character `new_password`, revoking other sessions. |
+| `GET /users`, `POST /users`, `PATCH /users/{id}` | Reviewer-only workspace user listing, creation (`email`, `password`, `role`), and role/active updates. |
 | `GET /vendors`, `POST /vendors` | Search with optional `search`, or create a vendor with `name`, `category`, `owner`, optional `description` and a complete `scope`. Creation issues its first passport. |
 | `GET /vendors/{id}`, `PATCH /vendors/{id}` | Inspect or update vendor metadata. |
 | `GET /vendors/{id}/passport`, `GET /vendors/{id}/passports` | Retrieve the current passport or a newest-first list of versions. |

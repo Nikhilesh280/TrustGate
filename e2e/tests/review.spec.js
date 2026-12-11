@@ -98,6 +98,42 @@ test('a connector proposal appears in the queue and a human issues a versioned c
 
   await page.getByRole('link', { name: 'Audit history' }).click()
   await expect(page.getByText('Request approved', { exact: true }).first()).toBeVisible()
+
+  await page.getByRole('link', { name: 'Team & access' }).click()
+  await expect(page.getByRole('heading', { name: 'Team & access' })).toBeVisible()
+  await page.getByRole('button', { name: 'Add user' }).click()
+  await dialog.getByLabel('Work email address').fill('teammate@trustgate.example')
+  await dialog.getByLabel('Initial password', { exact: true }).fill('TeammatePass123!')
+  await dialog.getByRole('button', { name: 'Add workspace member' }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(page.getByText('teammate@trustgate.example')).toBeVisible()
+  await page.waitForTimeout(250)
+  await page.screenshot({ path: info.outputPath('team-access.png'), fullPage: true })
+
+  await page.getByRole('button', { name: 'Sign out' }).click()
+  await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible()
+
+  // Verify the newly created teammate can sign in and change their password
+  await page.getByLabel('Email address').fill('teammate@trustgate.example')
+  await page.locator('input[name=password]').fill('TeammatePass123!')
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Team & access' })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Change password' }).click()
+  await dialog.getByLabel('Current password', { exact: true }).fill('TeammatePass123!')
+  await dialog.getByLabel('New password', { exact: true }).fill('UpdatedTeammate123!')
+  await dialog.getByLabel('Confirm new password', { exact: true }).fill('UpdatedTeammate123!')
+  await dialog.getByRole('button', { name: 'Update password' }).click()
+  await expect(dialog).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Sign out' }).click()
+  await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible()
+
+  await page.getByLabel('Email address').fill('teammate@trustgate.example')
+  await page.locator('input[name=password]').fill('UpdatedTeammate123!')
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Team & access' })).toBeVisible()
+
   await page.getByRole('button', { name: 'Sign out' }).click()
   await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible()
   expect(errors).toEqual([])

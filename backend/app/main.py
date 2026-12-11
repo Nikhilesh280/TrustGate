@@ -143,7 +143,7 @@ def brand_mark():
 @app.get("/{path:path}")
 def frontend(path: str):
     section = path.split("/", 1)[0]
-    if section not in {"", "login", "vendors", "requests", "evidence", "audit", "connect"}:
+    if section not in {"", "login", "vendors", "requests", "evidence", "audit", "connect", "team"}:
         raise HTTPException(404, "Resource not found.")
     index = DIST / "index.html"
     if not index.is_file():

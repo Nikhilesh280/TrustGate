@@ -94,6 +94,43 @@ class Login(Input):
     email: str = Field(min_length=3, max_length=240)
     password: str = Field(min_length=1, max_length=512)
 
+
+class PasswordChange(Input):
+    current_password: str = Field(min_length=1, max_length=512)
+    new_password: str = Field(min_length=12, max_length=512)
+
+    @model_validator(mode="after")
+    def password_changed(self):
+        if self.new_password == self.current_password:
+            raise ValueError("New password must differ from the current password.")
+        return self
+
+
+Email = Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=240, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")]
+Role = Literal["REVIEWER", "VIEWER"]
+
+
+class UserCreate(Input):
+    email: Email
+    password: str = Field(min_length=12, max_length=512)
+    role: Role
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, value: str):
+        return value.lower()
+
+
+class UserUpdate(Input):
+    role: Role | None = None
+    is_active: bool | None = Field(None, strict=True)
+
+    @model_validator(mode="after")
+    def require_field(self):
+        if self.role is None and self.is_active is None:
+            raise ValueError("Provide a role or active state update.")
+        return self
+
 class MetadataPatch(Input):
     name: Name | None = None
     category: str | None = Field(None, min_length=1, max_length=80)

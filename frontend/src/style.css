@@ -1244,11 +1244,17 @@ td small,
   background: white;
   color: #5c6d60;
 }
-.filter select {
+.filter select,
+.inline-select {
   border: 0;
   background: white;
   font-size: 0.84rem;
   color: #425648;
+}
+.inline-select {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 6px 10px;
 }
 .actions {
   display: flex;
@@ -1323,12 +1329,16 @@ td small,
 }
 .passport-top label,
 .standalone-label,
-.form label:not(.check-label) {
+.form label:not(.check-label),
+.form .field {
   display: flex;
   flex-direction: column;
   gap: 7px;
   font-size: 0.88rem;
   font-weight: 580;
+}
+.form .field small {
+  font-weight: 440;
 }
 .passport-top p {
   font-size: 0.83rem;

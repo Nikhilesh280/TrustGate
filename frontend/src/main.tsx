@@ -28,6 +28,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   ShieldCheck,
+  Users,
   Waypoints,
   X,
   Eye,
@@ -47,6 +48,7 @@ import {
   EvidencePage,
   Queue,
   Registry,
+  TeamPage,
   VendorPage,
 } from './workspace'
 import { RequestPage } from './review'
@@ -141,7 +143,10 @@ function Login({ onLogin }: { onLogin: () => void }) {
           </form>
           <div className="login-help">
             <CircleHelp size={16} />
-            <span>For evaluator access, use the credentials shared by your workspace owner.</span>
+            <span>
+              Invite-only workspace. Ask a reviewer in your workspace to add your account, or use
+              the evaluator credentials shared privately.
+            </span>
           </div>
         </div>
         <div className="login-foot">
@@ -178,6 +183,7 @@ const links = [
   { path: '/evidence', label: 'Evidence Guard', icon: FolderCheck },
   { path: '/audit', label: 'Audit history', icon: Activity },
   { path: '/connect', label: 'MCP Connect', icon: Cable },
+  { path: '/team', label: 'Team & access', icon: Users },
 ]
 function Shell({ user, logout }: { user: User; logout: () => void }) {
   const location = useLocation()
@@ -314,6 +320,10 @@ function Shell({ user, logout }: { user: User; logout: () => void }) {
             />
             <Route path="/audit" element={<AuditPage notify={setNotice} />} />
             <Route path="/connect" element={<ConnectPage notify={setNotice} />} />
+            <Route
+              path="/team"
+              element={<TeamPage user={user} reviewer={reviewer} notify={setNotice} />}
+            />
             <Route
               path="*"
               element={

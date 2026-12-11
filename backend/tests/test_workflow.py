@@ -212,3 +212,61 @@ def test_viewer_mutations_rate_limit_and_payload_bounds(site):
     for _ in range(12):
         assert client.post(P+"/auth/login", json={"email":email,"password":"wrong-password"}).status_code == 401
     assert client.post(P+"/auth/login", json={"email":email,"password":"wrong-password"}).status_code == 429
+
+
+def test_change_password_and_workspace_user_management(site):
+    client, sessions, email, password, token = site
+    assert client.get(P+"/users", headers={"x-api-key": token}).status_code == 401
+    assert client.post(P+"/auth/change-password", headers={"x-api-key": token},
+                       json={"current_password": password, "new_password": secrets.token_urlsafe(16)}).status_code == 401
+
+    login(site)
+    new_pwd = secrets.token_urlsafe(18)
+    assert client.post(P+"/auth/change-password", json={"current_password": "wrong", "new_password": new_pwd}).status_code == 401
+    assert client.post(P+"/auth/change-password", json={"current_password": password, "new_password": password}).status_code == 422
+    assert client.post(P+"/auth/change-password", json={"current_password": password, "new_password": "short"}).status_code == 422
+    assert client.post(P+"/auth/change-password", json={"current_password": password, "new_password": new_pwd}).status_code == 200
+    assert client.post(P+"/auth/logout").status_code == 200
+    assert client.post(P+"/auth/login", json={"email": email, "password": password}).status_code == 401
+    assert client.post(P+"/auth/login", json={"email": email, "password": new_pwd}).status_code == 200
+
+    viewer_pwd = secrets.token_urlsafe(18)
+    created = client.post(P+"/users", json={"email": "Viewer@Example.Invalid", "password": viewer_pwd, "role": "VIEWER"})
+    assert created.status_code == 201, created.text
+    viewer = created.json()
+    assert viewer["email"] == "viewer@example.invalid" and "password_hash" not in created.text and viewer_pwd not in created.text
+    assert client.post(P+"/users", json={"email": "viewer@example.invalid", "password": viewer_pwd, "role": "VIEWER"}).status_code == 409
+
+    members = client.get(P+"/users").json()
+    me_row = next(u for u in members if u["email"] == email)
+    assert client.patch(f"{P}/users/{me_row['id']}", json={"is_active": False}).status_code == 409
+    assert client.patch(f"{P}/users/{me_row['id']}", json={"role": "VIEWER"}).status_code == 409
+
+    # Viewer can change own password, cannot manage users
+    assert client.post(P+"/auth/login", json={"email": viewer["email"], "password": viewer_pwd}).status_code == 200
+    assert client.get(P+"/users").status_code == 403
+    assert client.post(P+"/users", json={"email": "other@example.invalid", "password": viewer_pwd, "role": "VIEWER"}).status_code == 403
+    assert client.patch(f"{P}/users/{me_row['id']}", json={"role": "VIEWER"}).status_code == 403
+    viewer_pwd2 = secrets.token_urlsafe(18)
+    assert client.post(P+"/auth/change-password", json={"current_password": viewer_pwd, "new_password": viewer_pwd2}).status_code == 200
+
+    # Reviewer promotes then deactivates the member, revoking active sessions
+    assert client.post(P+"/auth/login", json={"email": email, "password": new_pwd}).status_code == 200
+    promoted = client.patch(f"{P}/users/{viewer['id']}", json={"role": "REVIEWER"})
+    assert promoted.status_code == 200 and promoted.json()["role"] == "REVIEWER"
+    deactivated = client.patch(f"{P}/users/{viewer['id']}", json={"is_active": False})
+    assert deactivated.status_code == 200 and deactivated.json()["is_active"] is False
+    assert client.post(P+"/auth/login", json={"email": viewer["email"], "password": viewer_pwd2}).status_code == 401
+
+    # Cross-workspace isolation
+    with sessions.begin() as session:
+        other_ws = m.Workspace(name="Separate Team")
+        session.add(other_ws)
+        session.flush()
+        other_user = m.User(workspace_id=other_ws.id, email="alien@example.invalid",
+                            password_hash=api.passwords.hash(viewer_pwd), role="REVIEWER")
+        session.add(other_user)
+        other_id = other_user.id
+    assert client.patch(f"{P}/users/{other_id}", json={"is_active": False}).status_code == 404
+    audit_text = client.get(P+"/audit").text
+    assert new_pwd not in audit_text and viewer_pwd not in audit_text and viewer_pwd2 not in audit_text

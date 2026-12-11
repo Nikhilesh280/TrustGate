@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from 'react'
-import { Check, Save, Sparkles } from 'lucide-react'
+import { useId, useState, type FormEvent } from 'react'
+import { Check, Eye, EyeOff, KeyRound, Save, Sparkles, UserPlus } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { api, refresh, useData } from './api'
 import { playFeedback } from './feedback'
@@ -480,6 +480,167 @@ export function EvidenceReview({ row, onClose, notify }: DialogProps & { row: Ev
         {action.error && <ErrorBox message={action.error} />}
         <button className="primary" disabled={action.busy}>
           Record evidence review
+        </button>
+      </form>
+    </Modal>
+  )
+}
+export function ChangePasswordForm({ onClose, notify }: DialogProps) {
+  const action = useAction(),
+    currentId = useId(),
+    nextId = useId(),
+    [showCurrent, setShowCurrent] = useState(false),
+    [showNext, setShowNext] = useState(false),
+    [mismatch, setMismatch] = useState('')
+  function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    setMismatch('')
+    const data = new FormData(e.currentTarget)
+    const current_password = String(data.get('current_password') || '')
+    const new_password = String(data.get('new_password') || '')
+    const confirm_password = String(data.get('confirm_password') || '')
+    if (new_password !== confirm_password) {
+      setMismatch('New passwords do not match.')
+      return
+    }
+    void action.run(async () => {
+      await api('/auth/change-password', 'POST', { current_password, new_password })
+      playFeedback('confirm')
+      notify('Password updated')
+      onClose()
+    })
+  }
+  return (
+    <Modal title="Change password" onClose={onClose}>
+      <form className="form" onSubmit={submit}>
+        <div className="field">
+          <label htmlFor={currentId}>Current password</label>
+          <div className="password-input">
+            <input
+              id={currentId}
+              type={showCurrent ? 'text' : 'password'}
+              name="current_password"
+              autoComplete="current-password"
+              required
+              maxLength={512}
+            />
+            <button
+              type="button"
+              className="password-eye"
+              aria-label={showCurrent ? 'Hide current password' : 'Show current password'}
+              onClick={() => setShowCurrent(!showCurrent)}
+            >
+              {showCurrent ? <EyeOff size={17} /> : <Eye size={17} />}
+            </button>
+          </div>
+        </div>
+        <div className="field">
+          <label htmlFor={nextId}>New password</label>
+          <div className="password-input">
+            <input
+              id={nextId}
+              type={showNext ? 'text' : 'password'}
+              name="new_password"
+              autoComplete="new-password"
+              placeholder="At least 12 characters"
+              required
+              minLength={12}
+              maxLength={512}
+            />
+            <button
+              type="button"
+              className="password-eye"
+              aria-label={showNext ? 'Hide new password' : 'Show new password'}
+              onClick={() => setShowNext(!showNext)}
+            >
+              {showNext ? <EyeOff size={17} /> : <Eye size={17} />}
+            </button>
+          </div>
+        </div>
+        <label>
+          Confirm new password
+          <input
+            type={showNext ? 'text' : 'password'}
+            name="confirm_password"
+            autoComplete="new-password"
+            required
+            minLength={12}
+            maxLength={512}
+          />
+        </label>
+        {(mismatch || action.error) && <ErrorBox message={mismatch || action.error} />}
+        <button className="primary" disabled={action.busy}>
+          <KeyRound size={16} />
+          {action.busy ? 'Updating…' : 'Update password'}
+        </button>
+      </form>
+    </Modal>
+  )
+}
+export function AddUserForm({ onClose, notify }: DialogProps) {
+  const action = useAction(),
+    pwdId = useId(),
+    [visible, setVisible] = useState(false)
+  function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    const data = Object.fromEntries(new FormData(e.currentTarget))
+    void action.run(async () => {
+      await api('/users', 'POST', data)
+      refresh()
+      playFeedback('confirm')
+      notify('Workspace member added')
+      onClose()
+    })
+  }
+  return (
+    <Modal title="Add workspace member" onClose={onClose}>
+      <form className="form" onSubmit={submit}>
+        <label>
+          Work email address
+          <input
+            type="email"
+            name="email"
+            required
+            maxLength={240}
+            placeholder="teammate@company.com"
+          />
+        </label>
+        <label>
+          Role
+          <select name="role" defaultValue="REVIEWER">
+            <option value="REVIEWER">Reviewer (manage vendors, evidence & approvals)</option>
+            <option value="VIEWER">Viewer (read-only workspace access)</option>
+          </select>
+        </label>
+        <div className="field">
+          <label htmlFor={pwdId}>Initial password</label>
+          <div className="password-input">
+            <input
+              id={pwdId}
+              type={visible ? 'text' : 'password'}
+              name="password"
+              required
+              minLength={12}
+              maxLength={512}
+              placeholder="At least 12 characters"
+            />
+            <button
+              type="button"
+              className="password-eye"
+              aria-label={visible ? 'Hide initial password' : 'Show initial password'}
+              onClick={() => setVisible(!visible)}
+            >
+              {visible ? <EyeOff size={17} /> : <Eye size={17} />}
+            </button>
+          </div>
+          <small>
+            Share these credentials privately. The user can change their password after signing in.
+          </small>
+        </div>
+        {action.error && <ErrorBox message={action.error} />}
+        <button className="primary" disabled={action.busy}>
+          <UserPlus size={16} />
+          {action.busy ? 'Adding…' : 'Add workspace member'}
         </button>
       </form>
     </Modal>

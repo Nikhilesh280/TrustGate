@@ -10,7 +10,7 @@ from typing import Annotated
 from argon2 import PasswordHasher
 from argon2.exceptions import VerificationError
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
-from sqlalchemy import select
+from sqlalchemy import delete, func, select
 
 from . import db as database, models as m, schemas as s, services as svc, policy
 
@@ -85,6 +85,72 @@ def logout(req: Request, response: Response, actor: Actor, db: DB):
 @router.get("/auth/me")
 def me(actor: Actor, db: DB):
     return public_user(db, actor)
+
+
+@router.post("/auth/change-password")
+def change_password(body: s.PasswordChange, req: Request, actor: Actor, db: DB):
+    user = db.scalar(select(m.User).where(m.User.id == actor.actor_id, m.User.workspace_id == actor.workspace_id).with_for_update())
+    if not user or not user.is_active:
+        raise HTTPException(401, "Please sign in.")
+    try:
+        passwords.verify(user.password_hash, body.current_password)
+    except VerificationError:
+        raise HTTPException(401, "Current password is incorrect.")
+    user.password_hash = passwords.hash(body.new_password)
+    current_token = req.cookies.get("trustgate_session", "")
+    current_digest = svc.digest(current_token) if current_token else ""
+    db.execute(delete(m.LoginSession).where(m.LoginSession.user_id == user.id, m.LoginSession.id != current_digest))
+    svc.log(db, actor, "Password changed", "user", user.id, user.email)
+    return {"password_changed": True}
+
+
+def user_view(user: m.User):
+    return dict(id=user.id, email=user.email, role=user.role, is_active=user.is_active)
+
+
+@router.get("/users")
+def users(actor: Actor, db: DB, limit: Limit=50, offset: Offset=0):
+    svc.require_reviewer(actor)
+    query = select(m.User).where(m.User.workspace_id == actor.workspace_id).order_by(m.User.email).limit(limit).offset(offset)
+    return [user_view(u) for u in db.scalars(query)]
+
+
+@router.post("/users", status_code=201)
+def create_user(body: s.UserCreate, actor: Actor, db: DB):
+    svc.require_reviewer(actor)
+    if db.scalar(select(m.User.id).where(m.User.email == body.email)):
+        raise HTTPException(409, "A user with this email already exists.")
+    user = m.User(workspace_id=actor.workspace_id, email=body.email,
+                  password_hash=passwords.hash(body.password), role=body.role, is_active=True)
+    db.add(user)
+    db.flush()
+    svc.log(db, actor, "User added", "user", user.id, f"{user.email} · {user.role}")
+    return user_view(user)
+
+
+@router.patch("/users/{user_id}")
+def update_user(user_id: str, body: s.UserUpdate, actor: Actor, db: DB):
+    svc.require_reviewer(actor)
+    user = svc.owned(db, actor, m.User, user_id, lock=True)
+    next_role = body.role if body.role is not None else user.role
+    next_active = body.is_active if body.is_active is not None else user.is_active
+    if user.id == actor.actor_id and (not next_active or next_role != "REVIEWER"):
+        raise HTTPException(409, "You cannot deactivate or demote your own active reviewer account.")
+    if user.role == "REVIEWER" and user.is_active and (next_role != "REVIEWER" or not next_active):
+        others = db.scalar(select(func.count(m.User.id)).where(
+            m.User.workspace_id == actor.workspace_id, m.User.id != user.id,
+            m.User.role == "REVIEWER", m.User.is_active.is_(True),
+        ))
+        if not others:
+            raise HTTPException(409, "At least one active reviewer is required in the workspace.")
+    user.role = next_role
+    user.is_active = next_active
+    if not user.is_active:
+        db.execute(delete(m.LoginSession).where(m.LoginSession.user_id == user.id))
+    svc.log(db, actor, "User updated", "user", user.id,
+            f"{user.email} · {user.role} · {'active' if user.is_active else 'inactive'}")
+    db.flush()
+    return user_view(user)
 
 
 @router.get("/vendors")
