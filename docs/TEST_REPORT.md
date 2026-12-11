@@ -13,14 +13,15 @@ This report records the commands executed against the final TrustGate repository
 | Docker multi-stage build & live Compose probe (prior commit `b082515`) | `docker compose up --build -d --wait`; `.venv\Scripts\python.exe scripts/verify_deployment.py http://localhost:8000` | **Passed (prior commit)** | Ran prior to the `RENDER_EXTERNAL_URL` fallback update; built `trustgate-web` image cleanly; `trustgate-db-1` and `trustgate-web-1` healthy; `/`, `/vendors`, `/requests`, `/healthz`, `/readyz` returned `200`; `/mcp` without auth returned `401` |
 | PostgreSQL migration, MCP & persistence workflow (prior commit `b082515`) | `Get-Content -Raw scripts/verify_postgres.py \| docker compose exec -T web python -` | **Passed (prior commit)** | Ran prior to the `RENDER_EXTERNAL_URL` fallback update; temporary PostgreSQL DB created on `db` service; ran `alembic upgrade head`, `app.seed`, MCP 5-tool discovery + submission (`HOLD`), REST scope edit + approval (`CLEARED`), idempotent re-seed, server restart, passport v1/v2 preservation, and audit trail check |
 | Secret & AI-provider key scan | `Select-String` across `backend\app\*.py`, `backend\app\mcp\*.py`, `frontend\src\*.ts`, `frontend\src\*.tsx` | **0 matches** | Confirmed zero hardcoded credentials and zero OpenAI/Anthropic/Gemini SDKs or API keys |
+| Public Render + Supabase HTTPS probe | `.venv\Scripts\python.exe scripts/verify_deployment.py https://trustgate-g0p9.onrender.com` | **Passed** | `200` on `/`, `/vendors`, `/requests`, `/healthz`, and `/readyz` (Supabase PostgreSQL connected & seeded); `401` on unauthenticated `/mcp` |
+| Live Claude custom connector workflow | Claude Desktop custom connector → `https://trustgate-g0p9.onrender.com/mcp` (`Authorization: Bearer`) | **Passed** | Submitted live proposal from Claude, inspected blocking `TG-003` and review findings `TG-001`/`TG-006` in browser, edited integrations to allowed internal catalog, saved revision, and recorded human approval |
 
-## Unverified / External Dependencies
+## Remaining Action Before Submission
 
 | Item | Status | Reason / Required Action |
 | --- | --- | --- |
-| Public HTTPS deployment (Render + Supabase PostgreSQL) | **Blocked (external accounts)** | Deployment config (`Dockerfile`, `render.yaml`, `scripts/verify_deployment.py`) is complete; requires Supabase PostgreSQL `DATABASE_URL` and Render service provisioning |
-| Live Claude custom connector test | **Blocked (external account & HTTPS host)** | Requires public HTTPS `/mcp` URL and an active Claude Pro/Max/Team/Enterprise account; SDK protocol integration tests pass against both SQLite and PostgreSQL, which does not substitute for live Claude cloud testing |
-| Founder demonstration video (< 5 minutes) | **Pending recording** | Script prepared in [DEMO_SCRIPT.md](DEMO_SCRIPT.md) |
+| Supabase database password rotation | **Recommended before evaluator sharing** | Rotate the temporary Supabase password to a fresh 20+ character random alphanumeric password and update `DATABASE_URL` in Render Environment settings |
+| Founder demonstration video (< 5 minutes) | **Pending recording** | Script prepared in [DEMO_SCRIPT.md](DEMO_SCRIPT.md); ensure Render is warmed via `/readyz` before recording |
 
 ## Known Limitations
 
